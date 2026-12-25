@@ -933,9 +933,33 @@
           {name:'Afterglow',description:'A browser-based games lounge experiment with interactive experiences and procedural audio.',tags:['JavaScript','Web Audio'],status:'Project',url:'https://github.com/ashishnaikbackup/Afterglow'}
         ];
         const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        function renderProjects(){
+        function renderRepos(repos){
           const grid=document.getElementById('projectsGrid');
-          grid.innerHTML=featuredProjects.map(p=>`<article class="project-card"><div class="project-header"><h3>${escapeHTML(p.name)}</h3><span class="project-status">${escapeHTML(p.status)}</span></div><p class="project-description">${escapeHTML(p.description)}</p><div class="project-langs">${p.tags.map(t=>`<span class="lang-badge">${escapeHTML(t)}</span>`).join('')}</div><div class="project-footer"><span class="project-meta-label">Selected work</span><div class="project-actions"><a href="${p.url}" target="_blank" rel="noopener noreferrer" class="project-link">Source <i class="fas fa-arrow-up-right-from-square"></i></a>${p.demo?`<a href="${p.demo}" target="_blank" rel="noopener noreferrer" class="project-link">Live demo <i class="fas fa-arrow-up-right-from-square"></i></a>`:''}</div></div></article>`).join('');
+          if(!Array.isArray(repos)||repos.length===0){grid.innerHTML='<div class="project-error">No public repositories found. Visit GitHub to explore more work.</div>';return;}
+          const sorted=[...repos].filter(repo=>!repo.fork).sort((a,b)=>(b.stargazers_count||0)-(a.stargazers_count||0)||new Date(b.updated_at)-new Date(a.updated_at));
+          const display=sorted.slice(0,12);
+          grid.innerHTML=display.map(repo=>{
+            const language=repo.language||'Open source';
+            const description=repo.description||'A project in my GitHub workspace.';
+            return `<article class="project-card"><div class="project-header"><h3>${escapeHTML(repo.name)}</h3><span class="project-status">${escapeHTML(language)}</span></div><p class="project-description">${escapeHTML(description)}</p><div class="project-langs"><span class="lang-badge">${escapeHTML(language)}</span></div><div class="project-footer"><div class="project-meta"><span><i class="fas fa-star"></i> ${repo.stargazers_count||0}</span><span><i class="fas fa-code-branch"></i> ${repo.forks_count||0}</span></div><a href="${repo.html_url}" target="_blank" rel="noopener noreferrer" class="project-link">View repository <i class="fas fa-arrow-up-right-from-square"></i></a></div></article>`;
+          }).join('');
+          if(window.gsap&&window.ScrollTrigger&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+            gsap.from('.project-card',{opacity:0,y:38,duration:.7,stagger:.08,ease:'power3.out',scrollTrigger:{trigger:'#projects',start:'top 78%',toggleActions:'play none none none'}});
+          }
+        }
+
+        async function fetchGitHubRepos(){
+          const grid=document.getElementById('projectsGrid');
+          grid.innerHTML='<div class="project-loading"><div class="spinner"></div><p>Loading my latest public GitHub repositories…</p></div>';
+          try{
+            const response=await fetch(`https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=updated&per_page=100`);
+            if(!response.ok)throw new Error(`GitHub API returned ${response.status}`);
+            const repos=await response.json();
+            renderRepos(repos);
+          }catch(error){
+            console.warn('[Portfolio] Repositories could not be loaded:',error);
+            grid.innerHTML=`<div class="project-error">Could not load repositories right now. <a href="https://github.com/${GITHUB_USERNAME}" target="_blank" rel="noopener noreferrer">Explore all projects on GitHub</a>.</div>`;
+          }
         }
         async function fetchGitHubProfile(){
           try{const response=await fetch(`https://api.github.com/users/${GITHUB_USERNAME}`);if(!response.ok)throw new Error(`GitHub API ${response.status}`);const profile=await response.json();
@@ -948,6 +972,7 @@
         /* ==========================================================
            GSAP ANIMATIONS
            ========================================================== */
+        if (window.gsap && window.ScrollTrigger && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         gsap.registerPlugin(ScrollTrigger);
 
         // Hero entrance
@@ -1025,12 +1050,14 @@
             }
         });
 
+        }
+
         /* ==========================================================
            INIT
            ========================================================== */
         document.getElementById('year').textContent = new Date().getFullYear();
-        renderProjects();
         fetchGitHubProfile();
+        fetchGitHubRepos();
     </script>
 
 </body>
